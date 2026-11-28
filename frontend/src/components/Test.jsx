@@ -340,13 +340,15 @@ function TestResult({ report, timedOut, onReset, headingRef }) {
             ))}
           </section>
 
-          <div className="result-actions">
+                    <div className="result-actions">
             <button className="btn btn-primary" type="button" onClick={onReset}>
               آزمون دوباره
             </button>
             <Link className="btn btn-outline" to="/">صفحهٔ اصلی</Link>
           </div>
         </div>
+
+        <AnswerReview items={report.reviewItems} />
       </div>
     </section>
   );
