@@ -1,6 +1,7 @@
 import { useEffect, useReducer, useRef } from 'react';
 import { Link } from 'react-router-dom';
 import exam from '../data/questions.json';
+import AnswerReview from './AnswerReview.jsx';
 
 const { questions, durationMinutes = 20 } = exam;
 const totalQuestions = questions.length;
@@ -82,12 +83,16 @@ function examReducer(state, action) {
 }
 
 function buildReport(items, answers) {
-  let correct = 0;
-  let wrong = 0;
-  let unanswered = 0;
+  const counts = { correct: 0, wrong: 0, unanswered: 0 };
   const byCategory = new Map();
+  const reviewItems = [];
 
-  for (const question of items) {
+  for (const [index, question] of items.entries()) {
+    const answer = answers[question.id];
+    const status = answer === undefined
+      ? 'unanswered'
+      : answer === question.correct ? 'correct' : 'wrong';
+
     const category = byCategory.get(question.category) ?? {
       id: question.category,
       name: question.categoryName,
@@ -95,29 +100,32 @@ function buildReport(items, answers) {
       total: 0,
     };
 
+    counts[status] += 1;
     category.total += 1;
-
-    const answer = answers[question.id];
-    if (answer === undefined) {
-      unanswered += 1;
-    } else if (answer === question.correct) {
-      correct += 1;
-      category.correct += 1;
-    } else {
-      wrong += 1;
-    }
-
+    if (status === 'correct') category.correct += 1;
     byCategory.set(question.category, category);
+
+    reviewItems.push({
+      id: question.id,
+      number: index + 1,
+      categoryName: question.categoryName,
+      prompt: question.question,
+      visual: question.visual,
+      selectedOption: answer === undefined ? null : question.options[answer],
+      correctOption: question.options[question.correct],
+      explanation: question.explanation,
+      status,
+    });
   }
 
   return {
-    correct,
-    wrong,
-    unanswered,
-    accuracy: items.length ? correct / items.length : 0,
+    ...counts,
+    accuracy: items.length ? counts.correct / items.length : 0,
     categories: [...byCategory.values()],
+    reviewItems,
   };
 }
+
 
 function TestIntro({ headingRef, onStart }) {
   return (
