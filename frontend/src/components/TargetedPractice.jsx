@@ -1,4 +1,4 @@
-import { useEffect, useId, useRef, useState } from 'react';
+import { forwardRef, useEffect, useId, useImperativeHandle, useRef, useState } from 'react';
 import styles from './TargetedPractice.module.css';
 
 const numberFormat = new Intl.NumberFormat('fa-IR');
