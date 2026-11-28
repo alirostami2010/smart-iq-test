@@ -11,32 +11,134 @@ const numberFormat = new Intl.NumberFormat('fa-IR');
 const primaryAction = `btn btn-primary ${styles.action}`;
 const secondaryAction = `btn btn-outline ${styles.action}`;
 
-const initialAttempt = {
-  index: 0,
+const emptyAnswer = {
   selected: null,
   submitted: false,
-  correctCount: 0,
-  completedOnce: false,
 };
 
-function PracticeSession({ skill, attempt, onAttemptChange, onNextPractice }) {
-  const optionGroupName = useId();
-  const stepHeadingRef = useRef(null);
-  const feedbackHeadingRef = useRef(null);
-  const focusTargetRef = useRef(null);
+const initialAttempt = {
+  ...emptyAnswer,
+  index: 0,
+  correctCount: 0,
+  completedOnce: false,
+  extra: null,
+};
 
-  const { index, selected, submitted, correctCount } = attempt;
-  const total = skill.questions.length;
-  const question = skill.questions[index];
-  const isLastQuestion = index === total - 1;
+function PracticeQuestionForm({ question, answer, onSelect, onSubmit }) {
+  const optionGroupName = useId();
+  const feedbackHeadingRef = useRef(null);
+  const focusFeedbackRef = useRef(false);
+  const { selected, submitted } = answer;
   const isCorrect = selected === question.correct;
 
   useEffect(() => {
-    const target = focusTargetRef.current;
-    focusTargetRef.current = null;
+    if (!submitted || !focusFeedbackRef.current) return;
 
-    if (target === 'feedback') feedbackHeadingRef.current?.focus();
-    if (target === 'step') stepHeadingRef.current?.focus();
+    focusFeedbackRef.current = false;
+    feedbackHeadingRef.current?.focus();
+  }, [submitted]);
+
+  function handleSubmit(event) {
+    event.preventDefault();
+    if (selected === null || submitted) return;
+
+    focusFeedbackRef.current = true;
+    onSubmit();
+  }
+
+  return (
+    <form className={styles.form} onSubmit={handleSubmit}>
+      <fieldset className={styles.fieldset} disabled={submitted}>
+        <legend dir="auto">{question.question}</legend>
+
+        {question.visual?.type === 'sequence' && (
+          <p className={styles.sequence}>
+            دنباله: <bdi dir="ltr">{question.visual.items.join(' · ')}</bdi>
+          </p>
+        )}
+
+        <div className={styles.options}>
+          {question.options.map((option, optionIndex) => (
+            <label
+              key={optionIndex}
+              className={styles.option}
+              data-selected={selected === optionIndex}
+            >
+              <input
+                type="radio"
+                name={optionGroupName}
+                value={optionIndex}
+                checked={selected === optionIndex}
+                onChange={() => onSelect(optionIndex)}
+              />
+              <span dir="auto">{option}</span>
+            </label>
+          ))}
+        </div>
+      </fieldset>
+
+      {submitted ? (
+        <div className={styles.feedback} data-correct={isCorrect}>
+          <h4 className={styles.feedbackTitle} ref={feedbackHeadingRef} tabIndex={-1}>
+            {isCorrect ? 'درسته!' : 'این بار درست نبود.'}
+          </h4>
+          <p>پاسخ درست: <bdi>{question.options[question.correct]}</bdi></p>
+          <p><strong>روش حل: </strong>{question.explanation}</p>
+        </div>
+      ) : (
+        <button className={primaryAction} type="submit" disabled={selected === null}>
+          ثبت پاسخ
+        </button>
+      )}
+    </form>
+  );
+}
+
+function ExtraPractice({ question, answer, onSelect, onSubmit }) {
+  let label = 'حل یک سؤال تازه از همین مهارت';
+
+  if (answer.submitted) {
+    label = 'مرور پاسخ سؤال تکمیلی';
+  } else if (answer.selected !== null) {
+    label = 'ادامهٔ سؤال تکمیلی';
+  }
+
+  return (
+    <details className={styles.practice}>
+      <summary className={styles.summary}>{label}</summary>
+      <div className={styles.panel}>
+        <p>
+          این سؤال اختیاریه و نتیجهٔ تمرین اصلی رو تغییر نمی‌ده.
+          اول خودت حلش کن، بعد روش حل رو ببین.
+        </p>
+        <PracticeQuestionForm
+          question={question}
+          answer={answer}
+          onSelect={onSelect}
+          onSubmit={onSubmit}
+        />
+      </div>
+    </details>
+  );
+}
+
+function PracticeSession({ skill, attempt, onAttemptChange, onNextPractice }) {
+  const stepHeadingRef = useRef(null);
+  const focusStepRef = useRef(false);
+
+  const { index, submitted, correctCount } = attempt;
+  const total = skill.questions.length;
+  const question = skill.questions[index];
+  const isLastQuestion = index === total - 1;
+  const finished = isLastQuestion && submitted;
+  const extraQuestion = finished && correctCount < total ? skill.extraQuestion : null;
+  const extraAnswer = attempt.extra ?? emptyAnswer;
+
+  useEffect(() => {
+    if (!focusStepRef.current) return;
+
+    focusStepRef.current = false;
+    stepHeadingRef.current?.focus();
   }, [index, submitted]);
 
   function updateAttempt(updater) {
@@ -45,20 +147,25 @@ function PracticeSession({ skill, attempt, onAttemptChange, onNextPractice }) {
 
   function selectOption(optionIndex) {
     updateAttempt((previous) => {
-      if (previous.index !== index || previous.submitted) return previous;
+      if (
+        previous.index !== index ||
+        previous.submitted ||
+        previous.selected === optionIndex
+      ) {
+        return previous;
+      }
 
       return { ...previous, selected: optionIndex };
     });
   }
 
-  function submitAnswer(event) {
-    event.preventDefault();
-    if (selected === null || submitted) return;
-
-    focusTargetRef.current = 'feedback';
-
+  function submitAnswer() {
     updateAttempt((previous) => {
-      if (previous.index !== index || previous.submitted || previous.selected === null) {
+      if (
+        previous.index !== index ||
+        previous.submitted ||
+        previous.selected === null
+      ) {
         return previous;
       }
 
@@ -72,30 +179,63 @@ function PracticeSession({ skill, attempt, onAttemptChange, onNextPractice }) {
   }
 
   function nextStep() {
-    if (isLastQuestion) return;
-
-    focusTargetRef.current = 'step';
+    if (isLastQuestion || !submitted) return;
+    focusStepRef.current = true;
 
     updateAttempt((previous) => {
       if (previous.index !== index || !previous.submitted) return previous;
 
       return {
         ...previous,
+        ...emptyAnswer,
         index: previous.index + 1,
-        selected: null,
-        submitted: false,
       };
     });
   }
 
   function restartPractice() {
-    focusTargetRef.current = 'step';
+    focusStepRef.current = true;
 
     updateAttempt((previous) => ({
       ...initialAttempt,
       completedOnce: previous.completedOnce,
     }));
   }
+
+  function updateExtraAnswer(updater) {
+    if (!extraQuestion) return;
+
+    updateAttempt((previous) => {
+      if (
+        previous.index !== total - 1 ||
+        !previous.submitted ||
+        previous.correctCount >= total
+      ) {
+        return previous;
+      }
+
+      const current = previous.extra ?? emptyAnswer;
+      const updated = updater(current);
+
+      return updated === current ? previous : { ...previous, extra: updated };
+    });
+  }
+
+  function selectExtraOption(optionIndex) {
+    updateExtraAnswer((previous) => {
+      if (previous.submitted || previous.selected === optionIndex) return previous;
+      return { ...previous, selected: optionIndex };
+    });
+  }
+
+  function submitExtraAnswer() {
+    updateExtraAnswer((previous) => {
+      if (previous.submitted || previous.selected === null) return previous;
+      return { ...previous, submitted: true };
+    });
+  }
+
+  if (!question) return null;
 
   return (
     <div className={styles.panel}>
@@ -105,75 +245,45 @@ function PracticeSession({ skill, attempt, onAttemptChange, onNextPractice }) {
         تمرین {numberFormat.format(index + 1)} از {numberFormat.format(total)}
       </h3>
 
-      <form className={styles.form} onSubmit={submitAnswer}>
-        <fieldset className={styles.fieldset} disabled={submitted}>
-          <legend>{question.question}</legend>
+      <PracticeQuestionForm
+        key={question.id}
+        question={question}
+        answer={attempt}
+        onSelect={selectOption}
+        onSubmit={submitAnswer}
+      />
 
-          {question.visual?.type === 'sequence' && (
-            <p className={styles.sequence}>
-              دنباله: <bdi dir="ltr">{question.visual.items.join(' · ')}</bdi>
-            </p>
+      {finished ? (
+        <>
+          <p>
+            <strong>نتیجهٔ تمرین: </strong>
+            {numberFormat.format(correctCount)} از {numberFormat.format(total)} پاسخ درست
+          </p>
+
+          {extraQuestion && (
+            <ExtraPractice
+              question={extraQuestion}
+              answer={extraAnswer}
+              onSelect={selectExtraOption}
+              onSubmit={submitExtraAnswer}
+            />
           )}
 
-          <div className={styles.options}>
-            {question.options.map((option, optionIndex) => (
-              <label
-                key={optionIndex}
-                className={styles.option}
-                data-selected={selected === optionIndex}
-              >
-                <input
-                  type="radio"
-                  name={optionGroupName}
-                  value={optionIndex}
-                  checked={selected === optionIndex}
-                  onChange={() => selectOption(optionIndex)}
-                />
-                <span dir="auto">{option}</span>
-              </label>
-            ))}
-          </div>
-        </fieldset>
+          {onNextPractice && (
+            <button className={primaryAction} type="button" onClick={onNextPractice}>
+              رفتن به تمرین پیشنهادی بعدی
+            </button>
+          )}
 
-        {!submitted ? (
-          <button className={primaryAction} type="submit" disabled={selected === null}>
-            ثبت پاسخ
+          <button className={secondaryAction} type="button" onClick={restartPractice}>
+            تکرار همین مهارت
           </button>
-        ) : (
-          <>
-            <div className={styles.feedback} data-correct={isCorrect}>
-              <h4 className={styles.feedbackTitle} ref={feedbackHeadingRef} tabIndex={-1}>
-                {isCorrect ? 'درسته!' : 'این بار درست نبود.'}
-              </h4>
-              <p>پاسخ درست: <bdi>{question.options[question.correct]}</bdi></p>
-              <p><strong>روش حل: </strong>{question.explanation}</p>
-            </div>
-
-            {isLastQuestion ? (
-              <>
-                <p>
-                  <strong>نتیجهٔ تمرین: </strong>
-                  {numberFormat.format(correctCount)} از {numberFormat.format(total)} پاسخ درست
-                </p>
-
-                {onNextPractice && (
-                  <button className={primaryAction} type="button" onClick={onNextPractice}>
-                    رفتن به تمرین پیشنهادی بعدی
-                  </button>
-                )}
-
-                <button className={secondaryAction} type="button" onClick={restartPractice}>
-                  تکرار همین مهارت
-                </button>
-              </>
-            ) : (
-              <button className={primaryAction} type="button" onClick={nextStep}>
-                سؤال تمرینی بعدی
-              </button>
-            )}
-          </>
-        )}
-      </form>
+        </>
+      ) : submitted ? (
+        <button className={primaryAction} type="button" onClick={nextStep}>
+          سؤال تمرینی بعدی
+        </button>
+      ) : null}
     </div>
   );
 }
