@@ -75,7 +75,7 @@ function ReviewQuestion({
   item,
   skill,
   attempt,
-  updateAttempt,
+  onAttemptChange,
   onNextPractice,
   detailsRef,
   practiceRef,
@@ -121,7 +121,7 @@ function ReviewQuestion({
               ref={practiceRef}
               skill={skill}
               attempt={attempt}
-              onAttemptChange={(updater) => updateAttempt(skill.id, updater)}
+              onAttemptChange={(updater) => onAttemptChange(skill.id, updater)}
               onNextPractice={onNextPractice}
             />
           )}
@@ -131,11 +131,9 @@ function ReviewQuestion({
   );
 }
 
-export default function AnswerReview({ items }) {
+export default function AnswerReview({ items, attempts, onAttemptChange }) {
   const headingId = useId();
   const [filter, setFilter] = useState('all');
-  const [attempts, setAttempts] = useState(() => new Map());
-
   const recommendedQuestionRef = useRef(null);
   const recommendedPracticeRef = useRef(null);
   const pendingQuestionIdRef = useRef(null);
@@ -151,18 +149,6 @@ export default function AnswerReview({ items }) {
   const visibleItems = filter === 'all'
     ? items
     : items.filter((item) => item.status === filter);
-
-  function updateAttempt(skillId, updater) {
-    setAttempts((previous) => {
-      const current = previous.get(skillId);
-      const updated = updater(current);
-      if (updated === current) return previous;
-
-      const next = new Map(previous);
-      next.set(skillId, updated);
-      return next;
-    });
-  }
 
   useEffect(() => {
     const pendingId = pendingQuestionIdRef.current;
@@ -248,7 +234,7 @@ export default function AnswerReview({ items }) {
                 item={item}
                 skill={skill}
                 attempt={attempt}
-                updateAttempt={updateAttempt}
+                onAttemptChange={onAttemptChange}
                 onNextPractice={
                   attempt?.completedOnce && recommendation
                     ? startRecommendation
