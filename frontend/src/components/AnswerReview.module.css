@@ -105,3 +105,29 @@
 .answers dt {
   font-weight: 700;
 }
+
+.recommendation {
+  display: grid;
+  gap: 0.5rem;
+  margin-block-end: 1rem;
+  padding: 0.875rem;
+  border: 1px solid #dcd3f5;
+  border-radius: 0.875rem;
+  background: var(--light);
+}
+
+.recommendation h3 {
+  font-size: 1.0625rem;
+}
+
+.recommendation .recommendationAction {
+  justify-self: start;
+  min-block-size: 2.75rem;
+  padding: 0.625rem 1rem;
+  font-size: 0.9375rem;
+}
+
+.recommendationAction:focus-visible {
+  outline: 2px solid var(--primary);
+  outline-offset: 3px;
+}
