@@ -19,18 +19,23 @@ const skillByQuestionId = new Map(
     ),
 );
 
-function findRecommendation(items) {
-  for (const status of ['wrong', 'unanswered']) {
-    const item = items.find(
-      (candidate) => candidate.status === status && skillByQuestionId.has(candidate.id),
-    );
+function getPracticeCandidates(items) {
+  const candidates = [];
+  const addedSkillIds = new Set();
 
-    if (item) {
-      return { item, skill: skillByQuestionId.get(item.id) };
+  for (const status of ['wrong', 'unanswered']) {
+    for (const item of items) {
+      if (item.status !== status) continue;
+
+      const skill = skillByQuestionId.get(item.id);
+      if (!skill || addedSkillIds.has(skill.id)) continue;
+
+      addedSkillIds.add(skill.id);
+      candidates.push({ item, skill });
     }
   }
 
-  return null;
+  return candidates;
 }
 
 function revealPractice(questionDetails, practice) {
@@ -40,7 +45,7 @@ function revealPractice(questionDetails, practice) {
   practice.openAndFocus();
 }
 
-function PracticeRecommendation({ recommendation, onStart }) {
+function PracticeRecommendation({ recommendation, inProgress, onStart }) {
   const headingId = useId();
   const { item, skill } = recommendation;
 
@@ -52,7 +57,7 @@ function PracticeRecommendation({ recommendation, onStart }) {
       </p>
       <p>
         {item.status === 'wrong'
-          ? 'پاسخت به این سؤال درست نبود. با یه مثال تازه، همون مهارت رو تمرین کن.'
+          ? 'پاسخت به این سؤال درست نبود. با مثال‌های تازه، همون مهارت رو تمرین کن.'
           : 'این سؤال رو بی‌پاسخ گذاشتی. اگه می‌خوای این مهارت رو امتحان کنی، از این تمرین شروع کن.'}
       </p>
       <button
@@ -60,13 +65,20 @@ function PracticeRecommendation({ recommendation, onStart }) {
         className={`btn btn-primary ${styles.recommendationAction}`}
         onClick={onStart}
       >
-        شروع تمرین پیشنهادی
+        {inProgress ? 'ادامهٔ تمرین پیشنهادی' : 'شروع تمرین پیشنهادی'}
       </button>
     </section>
   );
 }
 
-function ReviewQuestion({ item, detailsRef, practiceRef }) {
+function ReviewQuestion({
+  item,
+  skill,
+  attempt,
+  updateAttempt,
+  detailsRef,
+  practiceRef,
+}) {
   return (
     <li>
       <details className={styles.item} ref={detailsRef}>
@@ -103,10 +115,14 @@ function ReviewQuestion({ item, detailsRef, practiceRef }) {
             {item.explanation || 'هنوز توضیحی برای این سؤال ثبت نشده.'}
           </p>
 
-          <TargetedPractice
-            ref={practiceRef}
-            skill={skillByQuestionId.get(item.id)}
-          />
+          {skill && (
+            <TargetedPractice
+              ref={practiceRef}
+              skill={skill}
+              attempt={attempt}
+              onAttemptChange={(updater) => updateAttempt(skill.id, updater)}
+            />
+          )}
         </div>
       </details>
     </li>
@@ -116,28 +132,53 @@ function ReviewQuestion({ item, detailsRef, practiceRef }) {
 export default function AnswerReview({ items }) {
   const headingId = useId();
   const [filter, setFilter] = useState('all');
+  const [attempts, setAttempts] = useState(() => new Map());
   const recommendedQuestionRef = useRef(null);
   const recommendedPracticeRef = useRef(null);
-  const openAfterFilterRef = useRef(false);
+  const pendingQuestionIdRef = useRef(null);
 
-  const recommendation = findRecommendation(items);
+  const candidates = getPracticeCandidates(items);
+  const remaining = candidates.filter(
+    ({ skill }) => !attempts.get(skill.id)?.completedOnce,
+  );
+  const recommendation = remaining[0];
+  const recommendedQuestionId = recommendation?.item.id;
+  const completedCount = candidates.length - remaining.length;
+  const recommendationInProgress = recommendation
+    ? attempts.has(recommendation.skill.id)
+    : false;
+
   const visibleItems = filter === 'all'
     ? items
     : items.filter((item) => item.status === filter);
 
-  // اگر سؤال با فیلتر قبلی پنهان بود، صبر می‌کنیم تا دوباره رندر شود.
-  useEffect(() => {
-    if (!openAfterFilterRef.current) return;
+  function updateAttempt(skillId, updater) {
+    setAttempts((previous) => {
+      const current = previous.get(skillId);
+      const updated = updater(current);
+      if (updated === current) return previous;
 
-    openAfterFilterRef.current = false;
-    revealPractice(recommendedQuestionRef.current, recommendedPracticeRef.current);
-  }, [filter]);
+      const next = new Map(previous);
+      next.set(skillId, updated);
+      return next;
+    });
+  }
+
+  useEffect(() => {
+    const pendingId = pendingQuestionIdRef.current;
+    if (pendingId === null) return;
+
+    pendingQuestionIdRef.current = null;
+    if (pendingId === recommendedQuestionId) {
+      revealPractice(recommendedQuestionRef.current, recommendedPracticeRef.current);
+    }
+  }, [filter, recommendedQuestionId]);
 
   function startRecommendation() {
     if (!recommendation) return;
 
     if (filter !== 'all' && filter !== recommendation.item.status) {
-      openAfterFilterRef.current = true;
+      pendingQuestionIdRef.current = recommendation.item.id;
       setFilter('all');
       return;
     }
@@ -152,11 +193,25 @@ export default function AnswerReview({ items }) {
         روی هر سؤال بزن تا پاسخ درست و روش حلش رو ببینی.
       </p>
 
+      {candidates.length > 0 && (
+        <p className={styles.count} role="status">
+          تمرین‌های پیشنهادی انجام‌شده: {numberFormat.format(completedCount)}
+          {' از '}
+          {numberFormat.format(candidates.length)}
+        </p>
+      )}
+
       {recommendation ? (
         <PracticeRecommendation
           recommendation={recommendation}
+          inProgress={recommendationInProgress}
           onStart={startRecommendation}
         />
+      ) : candidates.length > 0 ? (
+        <p className={styles.help}>
+          همهٔ تمرین‌های پیشنهادی این کارنامه رو انجام دادی.
+          می‌تونی از داخل هر سؤال دوباره تمرین کنی.
+        </p>
       ) : items.some((item) => item.status !== 'correct') ? (
         <p className={styles.help}>
           برای سؤال‌های نادرست یا بی‌پاسخ این کارنامه، فعلاً تمرین مشابه آماده نیست.
@@ -182,12 +237,16 @@ export default function AnswerReview({ items }) {
       {visibleItems.length > 0 && (
         <ol className={styles.list} role="list">
           {visibleItems.map((item) => {
-            const isRecommended = item.id === recommendation?.item.id;
+            const skill = skillByQuestionId.get(item.id);
+            const isRecommended = item.id === recommendedQuestionId;
 
             return (
               <ReviewQuestion
                 key={item.id}
                 item={item}
+                skill={skill}
+                attempt={skill ? attempts.get(skill.id) : undefined}
+                updateAttempt={updateAttempt}
                 detailsRef={isRecommended ? recommendedQuestionRef : undefined}
                 practiceRef={isRecommended ? recommendedPracticeRef : undefined}
               />
