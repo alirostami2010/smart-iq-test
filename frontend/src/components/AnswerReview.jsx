@@ -53,6 +53,7 @@ function ReviewQuestion({ item }) {
             <strong>روش حل: </strong>
             {item.explanation || 'هنوز توضیحی برای این سؤال ثبت نشده.'}
           </p>
+          <TargetedPractice skill={skillByQuestionId.get(item.id)} />
         </div>
       </details>
     </li>
