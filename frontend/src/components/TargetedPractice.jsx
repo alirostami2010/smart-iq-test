@@ -8,7 +8,8 @@ import {
 import styles from './TargetedPractice.module.css';
 
 const numberFormat = new Intl.NumberFormat('fa-IR');
-const actionClass = `btn btn-primary ${styles.action}`;
+const primaryAction = `btn btn-primary ${styles.action}`;
+const secondaryAction = `btn btn-outline ${styles.action}`;
 
 const initialAttempt = {
   index: 0,
@@ -18,7 +19,7 @@ const initialAttempt = {
   completedOnce: false,
 };
 
-function PracticeSession({ skill, attempt, onAttemptChange }) {
+function PracticeSession({ skill, attempt, onAttemptChange, onNextPractice }) {
   const optionGroupName = useId();
   const stepHeadingRef = useRef(null);
   const feedbackHeadingRef = useRef(null);
@@ -27,7 +28,8 @@ function PracticeSession({ skill, attempt, onAttemptChange }) {
   const { index, selected, submitted, correctCount } = attempt;
   const total = skill.questions.length;
   const question = skill.questions[index];
-  const finished = index >= total;
+  const isLastQuestion = index === total - 1;
+  const isCorrect = selected === question.correct;
 
   useEffect(() => {
     const target = focusTargetRef.current;
@@ -44,13 +46,14 @@ function PracticeSession({ skill, attempt, onAttemptChange }) {
   function selectOption(optionIndex) {
     updateAttempt((previous) => {
       if (previous.index !== index || previous.submitted) return previous;
+
       return { ...previous, selected: optionIndex };
     });
   }
 
   function submitAnswer(event) {
     event.preventDefault();
-    if (!question || selected === null || submitted) return;
+    if (selected === null || submitted) return;
 
     focusTargetRef.current = 'feedback';
 
@@ -63,23 +66,24 @@ function PracticeSession({ skill, attempt, onAttemptChange }) {
         ...previous,
         submitted: true,
         correctCount: previous.correctCount + Number(previous.selected === question.correct),
+        completedOnce: previous.completedOnce || isLastQuestion,
       };
     });
   }
 
   function nextStep() {
+    if (isLastQuestion) return;
+
     focusTargetRef.current = 'step';
 
     updateAttempt((previous) => {
       if (previous.index !== index || !previous.submitted) return previous;
 
-      const nextIndex = previous.index + 1;
-
       return {
-        ...initialAttempt,
-        index: nextIndex,
-        correctCount: previous.correctCount,
-        completedOnce: previous.completedOnce || nextIndex >= total,
+        ...previous,
+        index: previous.index + 1,
+        selected: null,
+        submitted: false,
       };
     });
   }
@@ -98,78 +102,84 @@ function PracticeSession({ skill, attempt, onAttemptChange }) {
       <p className={styles.skill}>{skill.title}</p>
 
       <h3 className={styles.stepTitle} ref={stepHeadingRef} tabIndex={-1}>
-        {finished
-          ? 'نتیجهٔ تمرین'
-          : `تمرین ${numberFormat.format(index + 1)} از ${numberFormat.format(total)}`}
+        تمرین {numberFormat.format(index + 1)} از {numberFormat.format(total)}
       </h3>
 
-      {finished ? (
-        <>
-          <p>
-            {numberFormat.format(correctCount)} از {numberFormat.format(total)} تمرین رو درست جواب دادی.
-          </p>
-          <button className={actionClass} type="button" onClick={restartPractice}>
-            تمرین دوباره
-          </button>
-        </>
-      ) : (
-        <form className={styles.form} onSubmit={submitAnswer}>
-          <fieldset className={styles.fieldset} disabled={submitted}>
-            <legend>{question.question}</legend>
+      <form className={styles.form} onSubmit={submitAnswer}>
+        <fieldset className={styles.fieldset} disabled={submitted}>
+          <legend>{question.question}</legend>
 
-            {question.visual?.type === 'sequence' && (
-              <p className={styles.sequence}>
-                دنباله: <bdi dir="ltr">{question.visual.items.join(' · ')}</bdi>
-              </p>
-            )}
-
-            <div className={styles.options}>
-              {question.options.map((option, optionIndex) => (
-                <label
-                  className={styles.option}
-                  key={optionIndex}
-                  data-selected={selected === optionIndex}
-                >
-                  <input
-                    type="radio"
-                    name={optionGroupName}
-                    value={optionIndex}
-                    checked={selected === optionIndex}
-                    onChange={() => selectOption(optionIndex)}
-                  />
-                  <span dir="auto">{option}</span>
-                </label>
-              ))}
-            </div>
-          </fieldset>
-
-          {submitted ? (
-            <>
-              <div className={styles.feedback} data-correct={selected === question.correct}>
-                <h4 className={styles.feedbackTitle} ref={feedbackHeadingRef} tabIndex={-1}>
-                  {selected === question.correct ? 'درسته!' : 'این بار درست نبود.'}
-                </h4>
-                <p>پاسخ درست: <bdi>{question.options[question.correct]}</bdi></p>
-                <p><strong>روش حل: </strong>{question.explanation}</p>
-              </div>
-
-              <button className={actionClass} type="button" onClick={nextStep}>
-                {index + 1 === total ? 'دیدن نتیجهٔ تمرین' : 'تمرین بعدی'}
-              </button>
-            </>
-          ) : (
-            <button className={actionClass} type="submit" disabled={selected === null}>
-              ثبت پاسخ
-            </button>
+          {question.visual?.type === 'sequence' && (
+            <p className={styles.sequence}>
+              دنباله: <bdi dir="ltr">{question.visual.items.join(' · ')}</bdi>
+            </p>
           )}
-        </form>
-      )}
+
+          <div className={styles.options}>
+            {question.options.map((option, optionIndex) => (
+              <label
+                key={optionIndex}
+                className={styles.option}
+                data-selected={selected === optionIndex}
+              >
+                <input
+                  type="radio"
+                  name={optionGroupName}
+                  value={optionIndex}
+                  checked={selected === optionIndex}
+                  onChange={() => selectOption(optionIndex)}
+                />
+                <span dir="auto">{option}</span>
+              </label>
+            ))}
+          </div>
+        </fieldset>
+
+        {!submitted ? (
+          <button className={primaryAction} type="submit" disabled={selected === null}>
+            ثبت پاسخ
+          </button>
+        ) : (
+          <>
+            <div className={styles.feedback} data-correct={isCorrect}>
+              <h4 className={styles.feedbackTitle} ref={feedbackHeadingRef} tabIndex={-1}>
+                {isCorrect ? 'درسته!' : 'این بار درست نبود.'}
+              </h4>
+              <p>پاسخ درست: <bdi>{question.options[question.correct]}</bdi></p>
+              <p><strong>روش حل: </strong>{question.explanation}</p>
+            </div>
+
+            {isLastQuestion ? (
+              <>
+                <p>
+                  <strong>نتیجهٔ تمرین: </strong>
+                  {numberFormat.format(correctCount)} از {numberFormat.format(total)} پاسخ درست
+                </p>
+
+                {onNextPractice && (
+                  <button className={primaryAction} type="button" onClick={onNextPractice}>
+                    رفتن به تمرین پیشنهادی بعدی
+                  </button>
+                )}
+
+                <button className={secondaryAction} type="button" onClick={restartPractice}>
+                  تکرار همین مهارت
+                </button>
+              </>
+            ) : (
+              <button className={primaryAction} type="button" onClick={nextStep}>
+                سؤال تمرینی بعدی
+              </button>
+            )}
+          </>
+        )}
+      </form>
     </div>
   );
 }
 
 export default forwardRef(function TargetedPractice(
-  { skill, attempt = initialAttempt, onAttemptChange },
+  { skill, attempt = initialAttempt, onAttemptChange, onNextPractice },
   ref,
 ) {
   const detailsRef = useRef(null);
@@ -199,6 +209,7 @@ export default forwardRef(function TargetedPractice(
         skill={skill}
         attempt={attempt}
         onAttemptChange={onAttemptChange}
+        onNextPractice={onNextPractice}
       />
     </details>
   );
