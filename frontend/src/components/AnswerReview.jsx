@@ -76,6 +76,7 @@ function ReviewQuestion({
   skill,
   attempt,
   updateAttempt,
+  onNextPractice,
   detailsRef,
   practiceRef,
 }) {
@@ -121,6 +122,7 @@ function ReviewQuestion({
               skill={skill}
               attempt={attempt}
               onAttemptChange={(updater) => updateAttempt(skill.id, updater)}
+              onNextPractice={onNextPractice}
             />
           )}
         </div>
@@ -133,6 +135,7 @@ export default function AnswerReview({ items }) {
   const headingId = useId();
   const [filter, setFilter] = useState('all');
   const [attempts, setAttempts] = useState(() => new Map());
+
   const recommendedQuestionRef = useRef(null);
   const recommendedPracticeRef = useRef(null);
   const pendingQuestionIdRef = useRef(null);
@@ -144,9 +147,6 @@ export default function AnswerReview({ items }) {
   const recommendation = remaining[0];
   const recommendedQuestionId = recommendation?.item.id;
   const completedCount = candidates.length - remaining.length;
-  const recommendationInProgress = recommendation
-    ? attempts.has(recommendation.skill.id)
-    : false;
 
   const visibleItems = filter === 'all'
     ? items
@@ -169,6 +169,7 @@ export default function AnswerReview({ items }) {
     if (pendingId === null) return;
 
     pendingQuestionIdRef.current = null;
+
     if (pendingId === recommendedQuestionId) {
       revealPractice(recommendedQuestionRef.current, recommendedPracticeRef.current);
     }
@@ -204,7 +205,7 @@ export default function AnswerReview({ items }) {
       {recommendation ? (
         <PracticeRecommendation
           recommendation={recommendation}
-          inProgress={recommendationInProgress}
+          inProgress={attempts.has(recommendation.skill.id)}
           onStart={startRecommendation}
         />
       ) : candidates.length > 0 ? (
@@ -238,6 +239,7 @@ export default function AnswerReview({ items }) {
         <ol className={styles.list} role="list">
           {visibleItems.map((item) => {
             const skill = skillByQuestionId.get(item.id);
+            const attempt = skill ? attempts.get(skill.id) : undefined;
             const isRecommended = item.id === recommendedQuestionId;
 
             return (
@@ -245,8 +247,13 @@ export default function AnswerReview({ items }) {
                 key={item.id}
                 item={item}
                 skill={skill}
-                attempt={skill ? attempts.get(skill.id) : undefined}
+                attempt={attempt}
                 updateAttempt={updateAttempt}
+                onNextPractice={
+                  attempt?.completedOnce && recommendation
+                    ? startRecommendation
+                    : undefined
+                }
                 detailsRef={isRecommended ? recommendedQuestionRef : undefined}
                 practiceRef={isRecommended ? recommendedPracticeRef : undefined}
               />
