@@ -1,0 +1,69 @@
+<!DOCTYPE html>
+<html lang="fa" dir="rtl">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>چت با AI - تیزهوشان</title>
+    <link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+
+<nav class="navbar">
+    <div class="nav-brand">🧠 تیزهوشان</div>
+    <div class="nav-links">
+        <a href="../index.html">خانه</a>
+        <a href="test.html">آزمون</a>
+        <a href="chat.html" class="active">چت با AI</a>
+        <a href="rank.html">رتبه‌بندی</a>
+    </div>
+    <button class="btn-nav-login">ورود</button>
+</nav>
+
+<section class="chat-page">
+    <div class="chat-container">
+
+        <div class="chat-header">
+            <div class="chat-header-info">
+                <div class="chat-avatar">🤖</div>
+                <div>
+                    <div class="chat-name">دستیار تیزهوشان</div>
+                    <div class="chat-status">آنلاین</div>
+                </div>
+            </div>
+        </div>
+
+        <div class="chat-messages" id="chatMessages">
+            <div class="chat-msg ai">
+                <div class="msg-bubble">
+                    سلام! 👋 من دستیار هوش مصنوعی تو هستم.
+                    <br>
+                    هر سؤالی درباره آزمون داری از من بپرس!
+                    <br>
+                    مثلاً:
+                    <br>
+                    💡 «الگوها چی هستن؟»
+                    <br>
+                    💡 «چطور سریع‌تر یاد بگیرم؟»
+                    <br>
+                    💡 «بهترین روش آمادگی برای آزمون چیه؟»
+                </div>
+            </div>
+        </div>
+
+        <div class="chat-input-area">
+            <input
+                type="text"
+                class="chat-input"
+                id="chatInput"
+                placeholder="سؤالت رو بنویس..."
+                onkeypress="handleChatKey(event)"
+            >
+            <button class="chat-send" onclick="sendMessage()">发送</button>
+        </div>
+
+    </div>
+</section>
+
+<script src="js/chat.js"></script>
+</body>
+</html>
