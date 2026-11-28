@@ -1,4 +1,6 @@
 import { useId, useState } from 'react';
+import practiceBank from '../data/practice.json';
+import TargetedPractice from './TargetedPractice.jsx';
 import styles from './AnswerReview.module.css';
 
 const numberFormat = new Intl.NumberFormat('fa-IR');
@@ -8,6 +10,12 @@ const statusLabels = {
   wrong: 'پاسخ نادرست',
   unanswered: 'بی‌پاسخ',
 };
+
+const skillByQuestionId = new Map(
+  practiceBank.skills.flatMap((skill) =>
+    skill.sourceQuestionIds.map((questionId) => [questionId, skill]),
+  ),
+);
 
 function ReviewQuestion({ item }) {
   return (
