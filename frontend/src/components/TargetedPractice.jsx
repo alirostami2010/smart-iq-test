@@ -1,4 +1,11 @@
-import { forwardRef, useEffect, useId, useImperativeHandle, useRef, useState } from 'react';
+import {
+  forwardRef,
+  useEffect,
+  useId,
+  useImperativeHandle,
+  useRef,
+  useState,
+} from 'react';
 import styles from './TargetedPractice.module.css';
 
 const numberFormat = new Intl.NumberFormat('fa-IR');
@@ -26,7 +33,10 @@ function PracticeSession({ skill }) {
   useEffect(() => {
     if (!hasSubmittedRef.current) return;
 
-    const heading = submitted ? feedbackHeadingRef.current : stepHeadingRef.current;
+    const heading = submitted
+      ? feedbackHeadingRef.current
+      : stepHeadingRef.current;
+
     heading?.focus();
   }, [index, submitted]);
 
@@ -42,6 +52,7 @@ function PracticeSession({ skill }) {
     if (!question || selected === null || submitted) return;
 
     hasSubmittedRef.current = true;
+
     setAttempt((previous) => {
       if (previous.index !== index || previous.submitted || previous.selected === null) {
         return previous;
@@ -70,6 +81,7 @@ function PracticeSession({ skill }) {
   return (
     <div className={styles.panel}>
       <p className={styles.skill}>{skill.title}</p>
+
       <h3 className={styles.stepTitle} ref={stepHeadingRef} tabIndex={-1}>
         {finished
           ? 'نتیجهٔ تمرین'
@@ -81,6 +93,7 @@ function PracticeSession({ skill }) {
           <p>
             {numberFormat.format(correctCount)} از {numberFormat.format(total)} تمرین رو درست جواب دادی.
           </p>
+
           <button
             className={actionClass}
             type="button"
@@ -145,13 +158,30 @@ function PracticeSession({ skill }) {
   );
 }
 
-export default function TargetedPractice({ skill }) {
+export default forwardRef(function TargetedPractice({ skill }, ref) {
+  const detailsRef = useRef(null);
+  const summaryRef = useRef(null);
+
+  useImperativeHandle(ref, () => ({
+    openAndFocus() {
+      const details = detailsRef.current;
+      const summary = summaryRef.current;
+      if (!details || !summary) return;
+
+      details.open = true;
+      summary.focus({ preventScroll: true });
+      summary.scrollIntoView({ block: 'center', behavior: 'instant' });
+    },
+  }), []);
+
   if (!skill?.questions?.length) return null;
 
   return (
-    <details className={styles.practice}>
-      <summary className={styles.summary}>تمرین همین مهارت</summary>
+    <details ref={detailsRef} className={styles.practice}>
+      <summary ref={summaryRef} className={styles.summary}>
+        تمرین همین مهارت
+      </summary>
       <PracticeSession key={skill.id} skill={skill} />
     </details>
   );
-}
+});
