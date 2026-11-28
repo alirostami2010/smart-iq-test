@@ -1,0 +1,118 @@
+<!DOCTYPE html>
+<html lang="fa" dir="rtl">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>آزمون تیزهوشان</title>
+    <link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+
+<nav class="navbar">
+    <div class="nav-brand">🧠 تیزهوشان</div>
+    <div class="nav-links">
+        <a href="../index.html">خانه</a>
+        <a href="test.html" class="active">آزمون</a>
+        <a href="chat.html">چت با AI</a>
+        <a href="rank.html">رتبه‌بندی</a>
+    </div>
+    <button class="btn-nav-login">ورود</button>
+</nav>
+
+<!-- ===== صفحه شروع آزمون ===== -->
+<section class="test-start" id="testStart">
+    <div class="test-start-box">
+        <div class="test-start-icon">🧠</div>
+        <h1>آزمون تیزهوشان</h1>
+        <p>آماده‌ای چالش رو شروع کنی؟</p>
+
+        <div class="test-rules">
+            <div class="rule">
+                <span class="rule-icon">📝</span>
+                <span>۳۰ سؤال در ۶ دسته</span>
+            </div>
+            <div class="rule">
+                <span class="rule-icon">⏱️</span>
+                <span>زمان: ۲۰ دقیقه</span>
+            </div>
+            <div class="rule">
+                <span class="rule-icon">🤖</span>
+                <span>دستیار AI در کنارت</span>
+            </div>
+            <div class="rule">
+                <span class="rule-icon">📊</span>
+                <span>گزارش تفصیلی بعد از آزمون</span>
+            </div>
+        </div>
+
+        <button class="btn btn-primary btn-lg" onclick="startTest()">شروع آزمون →</button>
+    </div>
+</section>
+
+<!-- ===== صفحه آزمون ===== -->
+<section class="test-page" id="testPage" style="display:none">
+    <div class="test-container">
+        <div class="test-header">
+            <div class="question-counter" id="questionCounter">سؤال ۱ از ۳۰</div>
+            <div class="timer-display" id="timerDisplay">
+                <span>⏱️</span>
+                <span id="timerText">۲۰:۰۰</span>
+            </div>
+            <button class="exit-btn" onclick="exitTest()">خروج</button>
+        </div>
+
+        <div class="progress-wrapper">
+            <div class="progress-bar">
+                <div class="progress-fill" id="progressFill"></div>
+            </div>
+        </div>
+
+        <div class="question-card" id="questionCard"></div>
+
+        <div class="test-navigation">
+            <button class="nav-btn prev" id="prevBtn" onclick="prevQuestion()">→ قبلی</button>
+            <button class="nav-btn next" id="nextBtn" onclick="nextQuestion()">بعدی ←</button>
+        </div>
+    </div>
+</section>
+
+<!-- ===== صفحه نتیجه ===== -->
+<section class="result-page" id="resultPage" style="display:none">
+    <div class="result-container">
+        <div class="result-card">
+            <div class="result-emoji" id="resultEmoji">🎉</div>
+            <div class="result-title" id="resultTitle">نتیجه آزمون</div>
+
+            <div class="iq-display">
+                <div class="iq-number" id="iqNumber">0</div>
+                <div class="iq-label">ضریب هوش</div>
+            </div>
+
+            <div class="result-stats">
+                <div class="stat-item">
+                    <div class="stat-value" id="correctCount">0</div>
+                    <div class="stat-label">پاسخ صحیح</div>
+                </div>
+                <div class="stat-item">
+                    <div class="stat-value" id="wrongCount">0</div>
+                    <div class="stat-label">پاسخ نادرست</div>
+                </div>
+                <div class="stat-item">
+                    <div class="stat-value" id="unanswered">0</div>
+                    <div class="stat-label">بی‌پاسخ</div>
+                </div>
+            </div>
+
+            <div class="category-bars" id="categoryBars"></div>
+
+            <div class="result-actions">
+                <button class="btn btn-primary" onclick="restartTest()">🔄 آزمون مجدد</button>
+                <button class="btn btn-outline" onclick="goHome()">🏠 خانه</button>
+            </div>
+        </div>
+    </div>
+</section>
+
+<script src="js/test.js"></script>
+</body>
+</html>
