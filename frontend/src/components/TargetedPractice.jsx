@@ -4,7 +4,6 @@ import {
   useId,
   useImperativeHandle,
   useRef,
-  useState,
 } from 'react';
 import styles from './TargetedPractice.module.css';
 
@@ -16,14 +15,14 @@ const initialAttempt = {
   selected: null,
   submitted: false,
   correctCount: 0,
+  completedOnce: false,
 };
 
-function PracticeSession({ skill }) {
-  const [attempt, setAttempt] = useState(initialAttempt);
+function PracticeSession({ skill, attempt, onAttemptChange }) {
   const optionGroupName = useId();
   const stepHeadingRef = useRef(null);
   const feedbackHeadingRef = useRef(null);
-  const hasSubmittedRef = useRef(false);
+  const focusTargetRef = useRef(null);
 
   const { index, selected, submitted, correctCount } = attempt;
   const total = skill.questions.length;
@@ -31,17 +30,19 @@ function PracticeSession({ skill }) {
   const finished = index >= total;
 
   useEffect(() => {
-    if (!hasSubmittedRef.current) return;
+    const target = focusTargetRef.current;
+    focusTargetRef.current = null;
 
-    const heading = submitted
-      ? feedbackHeadingRef.current
-      : stepHeadingRef.current;
-
-    heading?.focus();
+    if (target === 'feedback') feedbackHeadingRef.current?.focus();
+    if (target === 'step') stepHeadingRef.current?.focus();
   }, [index, submitted]);
 
+  function updateAttempt(updater) {
+    onAttemptChange((previous = initialAttempt) => updater(previous));
+  }
+
   function selectOption(optionIndex) {
-    setAttempt((previous) => {
+    updateAttempt((previous) => {
       if (previous.index !== index || previous.submitted) return previous;
       return { ...previous, selected: optionIndex };
     });
@@ -51,9 +52,9 @@ function PracticeSession({ skill }) {
     event.preventDefault();
     if (!question || selected === null || submitted) return;
 
-    hasSubmittedRef.current = true;
+    focusTargetRef.current = 'feedback';
 
-    setAttempt((previous) => {
+    updateAttempt((previous) => {
       if (previous.index !== index || previous.submitted || previous.selected === null) {
         return previous;
       }
@@ -67,15 +68,29 @@ function PracticeSession({ skill }) {
   }
 
   function nextStep() {
-    setAttempt((previous) => {
+    focusTargetRef.current = 'step';
+
+    updateAttempt((previous) => {
       if (previous.index !== index || !previous.submitted) return previous;
+
+      const nextIndex = previous.index + 1;
 
       return {
         ...initialAttempt,
-        index: previous.index + 1,
+        index: nextIndex,
         correctCount: previous.correctCount,
+        completedOnce: previous.completedOnce || nextIndex >= total,
       };
     });
+  }
+
+  function restartPractice() {
+    focusTargetRef.current = 'step';
+
+    updateAttempt((previous) => ({
+      ...initialAttempt,
+      completedOnce: previous.completedOnce,
+    }));
   }
 
   return (
@@ -93,12 +108,7 @@ function PracticeSession({ skill }) {
           <p>
             {numberFormat.format(correctCount)} از {numberFormat.format(total)} تمرین رو درست جواب دادی.
           </p>
-
-          <button
-            className={actionClass}
-            type="button"
-            onClick={() => setAttempt(initialAttempt)}
-          >
+          <button className={actionClass} type="button" onClick={restartPractice}>
             تمرین دوباره
           </button>
         </>
@@ -158,7 +168,10 @@ function PracticeSession({ skill }) {
   );
 }
 
-export default forwardRef(function TargetedPractice({ skill }, ref) {
+export default forwardRef(function TargetedPractice(
+  { skill, attempt = initialAttempt, onAttemptChange },
+  ref,
+) {
   const detailsRef = useRef(null);
   const summaryRef = useRef(null);
 
@@ -179,9 +192,14 @@ export default forwardRef(function TargetedPractice({ skill }, ref) {
   return (
     <details ref={detailsRef} className={styles.practice}>
       <summary ref={summaryRef} className={styles.summary}>
-        تمرین همین مهارت
+        تمرین همین مهارت{attempt.completedOnce ? ' · انجام شد' : ''}
       </summary>
-      <PracticeSession key={skill.id} skill={skill} />
+      <PracticeSession
+        key={skill.id}
+        skill={skill}
+        attempt={attempt}
+        onAttemptChange={onAttemptChange}
+      />
     </details>
   );
 });
