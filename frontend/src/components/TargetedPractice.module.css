@@ -1,0 +1,112 @@
+.practice {
+  border: 1px solid #dcd3f5;
+  border-radius: 0.875rem;
+  background: #f8f6ff;
+}
+
+.practice > .summary {
+  min-block-size: 2.75rem;
+  padding: 0.625rem 0.75rem;
+  color: var(--primary-dark);
+  cursor: pointer;
+  font-weight: 800;
+}
+
+.panel,
+.form,
+.options {
+  display: grid;
+  min-inline-size: 0;
+  gap: 0.625rem;
+}
+
+.panel {
+  padding: 0.75rem;
+  border-block-start: 1px solid #dcd3f5;
+}
+
+.skill {
+  color: var(--primary-dark);
+  font-size: 0.875rem;
+  font-weight: 700;
+}
+
+.fieldset {
+  min-inline-size: 0;
+  border: 0;
+}
+
+.fieldset legend {
+  margin-block-end: 0.5rem;
+  font-weight: 700;
+}
+
+.sequence {
+  margin-block-end: 0.625rem;
+}
+
+.option {
+  display: flex;
+  align-items: center;
+  gap: 0.625rem;
+  min-block-size: 2.75rem;
+  padding: 0.5rem 0.625rem;
+  border: 1px solid #dcd3f5;
+  border-radius: 0.625rem;
+  background: var(--card);
+  cursor: pointer;
+}
+
+.option input {
+  flex: none;
+  inline-size: 1.125rem;
+  block-size: 1.125rem;
+  accent-color: var(--primary);
+}
+
+.option[data-selected='true'] {
+  border-color: var(--primary);
+  background: #eee8ff;
+}
+
+.fieldset:disabled .option {
+  cursor: default;
+}
+
+.panel .action {
+  justify-self: start;
+  min-block-size: 2.75rem;
+  padding: 0.625rem 1rem;
+  font-size: 0.9375rem;
+}
+
+.panel .action:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+  transform: none;
+  box-shadow: none;
+}
+
+.practice > .summary:focus-visible,
+.panel .action:focus-visible,
+.option:focus-within {
+  outline: 2px solid var(--primary);
+  outline-offset: 2px;
+}
+
+.stepTitle,
+.feedbackTitle {
+  scroll-margin-block-start: 8rem;
+}
+
+.feedback {
+  padding: 0.75rem;
+  border-radius: 0.625rem;
+  background: #fff1e6;
+  color: #713710;
+}
+
+.feedback[data-correct='true'] {
+  background: #e5f7eb;
+  color: #145c34;
+}
