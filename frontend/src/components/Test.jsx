@@ -1,6 +1,11 @@
-import { useEffect, useReducer, useRef } from 'react';
+import { useEffect, useLayoutEffect, useReducer, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import exam from '../data/questions.json';
+import {
+  clearLastReport,
+  loadLastReport,
+  saveLastReport,
+} from '../storage/lastReportStorage.js';
 import AnswerReview from './AnswerReview.jsx';
 
 const { questions, durationMinutes = 20 } = exam;
@@ -8,6 +13,7 @@ const totalQuestions = questions.length;
 const durationSeconds = durationMinutes * 60;
 const optionLetters = ['الف', 'ب', 'ج', 'د'];
 const pageSpacing = { paddingBlockStart: '8rem' };
+const storageActionStyle = { paddingInline: '1rem' };
 
 const numberFormat = new Intl.NumberFormat('fa-IR');
 const percentFormat = new Intl.NumberFormat('fa-IR', {
@@ -19,43 +25,79 @@ const clockFormat = new Intl.NumberFormat('fa-IR', {
   useGrouping: false,
 });
 
-const initialState = {
-  phase: 'ready',
-  index: 0,
-  answers: {},
-  deadline: null,
-  secondsLeft: durationSeconds,
-  timedOut: false,
-};
+function readyState(lastReport) {
+  return {
+    phase: 'ready',
+    index: 0,
+    answers: {},
+    deadline: null,
+    secondsLeft: durationSeconds,
+    lastReport,
+  };
+}
+
+function initializeTest() {
+  return readyState(loadLastReport());
+}
 
 function examReducer(state, action) {
-  if (action.type === 'reset') return initialState;
+  switch (action.type) {
+    case 'reset':
+      return readyState(state.lastReport);
 
-  if (action.type === 'start' && state.phase === 'ready' && totalQuestions > 0) {
-    return {
-      ...initialState,
-      phase: 'running',
-      deadline: action.now + durationSeconds * 1000,
-    };
+    case 'resume':
+      return state.phase === 'ready' && state.lastReport
+        ? { ...state, phase: 'result' }
+        : state;
+
+    case 'clearReport':
+      return readyState(null);
+
+    case 'updatePractice': {
+      if (state.phase !== 'result' || !state.lastReport) return state;
+
+      const { lastReport } = state;
+      const previous = lastReport.attempts.get(action.skillId);
+      const updated = action.updater(previous);
+      if (updated === previous) return state;
+
+      const attempts = new Map(lastReport.attempts);
+      attempts.set(action.skillId, updated);
+
+      return { ...state, lastReport: { ...lastReport, attempts } };
+    }
+
+    case 'start':
+      if (state.phase !== 'ready' || totalQuestions === 0) return state;
+
+      return {
+        ...readyState(state.lastReport),
+        phase: 'running',
+        deadline: action.now + durationSeconds * 1000,
+      };
+
+    default:
+      break;
   }
 
   if (state.phase !== 'running') return state;
 
-  // مهلت ثابت است؛ پس کند شدن تایمر در پس‌زمینه، زمان اضافه نمی‌کند.
+  // مهلت ثابت است تا کند شدن تایمر در پس‌زمینه زمان اضافه نکند.
   const secondsLeft = Math.max(0, Math.ceil((state.deadline - action.now) / 1000));
 
   if (secondsLeft === 0 || action.type === 'submit') {
-    return {
-      ...state,
-      phase: 'result',
-      secondsLeft,
+    const lastReport = {
+      answers: state.answers,
       timedOut: secondsLeft === 0,
+      attempts: new Map(),
     };
+
+    return { ...readyState(lastReport), phase: 'result' };
   }
 
   switch (action.type) {
     case 'exit':
-      return initialState;
+      return readyState(state.lastReport);
 
     case 'move':
       return {
@@ -126,8 +168,13 @@ function buildReport(items, answers) {
   };
 }
 
+function StorageMessage({ message }) {
+  if (!message) return null;
 
-function TestIntro({ headingRef, onStart }) {
+  return <p role="status" style={{ marginBlock: '0.75rem 0' }}>{message}</p>;
+}
+
+function TestIntro({ headingRef, hasLastReport, onStart, onResume, onClear, storageMessage }) {
   return (
     <section className="test-start" style={pageSpacing} aria-labelledby="test-intro-title">
       <div className="test-start-box">
@@ -142,17 +189,43 @@ function TestIntro({ headingRef, onStart }) {
           <li className="rule">این آزمون تمرینی نمرهٔ منفی نداره.</li>
         </ul>
 
-        {totalQuestions > 0 ? (
-          <button className="btn btn-primary btn-lg" type="button" onClick={onStart}>
-            شروع آزمون <span aria-hidden="true">←</span>
-          </button>
-        ) : (
-          <p role="status">در حال حاضر سؤالی برای این آزمون آماده نیست.</p>
-        )}
+        <div className="result-actions">
+          {totalQuestions > 0 ? (
+            <button className="btn btn-primary btn-lg" type="button" onClick={onStart}>
+              شروع آزمون <span aria-hidden="true">←</span>
+            </button>
+          ) : (
+            <p role="status">در حال حاضر سؤالی برای این آزمون آماده نیست.</p>
+          )}
+
+          {hasLastReport && (
+            <>
+              <button
+                className="btn btn-outline"
+                type="button"
+                style={storageActionStyle}
+                onClick={onResume}
+              >
+                ادامه از آخرین کارنامه
+              </button>
+              <button
+                className="btn btn-outline"
+                type="button"
+                style={storageActionStyle}
+                onClick={onClear}
+              >
+                پاک کردن پیشرفت
+              </button>
+            </>
+          )}
+        </div>
 
         <p style={{ marginBlock: '1rem 0' }}>
-          توی این نسخه، با خروج از صفحه یا بازخوانی اون، پاسخ‌ها ذخیره نمی‌شن.
+          فقط آخرین کارنامه و پیشرفت تمرین‌هاش در همین مرورگر ذخیره می‌شن.
+          اگه از آزمون در حال اجرا خارج بشی، پاسخ‌های اون آزمون ذخیره نمی‌شن.
         </p>
+
+        <StorageMessage message={storageMessage} />
       </div>
     </section>
   );
@@ -237,6 +310,7 @@ function TestRunner({ state, headingRef, send }) {
           <div className="question-counter">
             سؤال {numberFormat.format(index + 1)} از {numberFormat.format(totalQuestions)}
           </div>
+
           <div
             className={`timer-display${secondsLeft <= 120 ? ' warning' : ''}`}
             role="timer"
@@ -245,6 +319,7 @@ function TestRunner({ state, headingRef, send }) {
             <span aria-hidden="true">⏱️</span>
             <bdi dir="ltr">{clock}</bdi>
           </div>
+
           <button className="exit-btn" type="button" onClick={exit}>خروج</button>
         </header>
 
@@ -295,7 +370,8 @@ function TestRunner({ state, headingRef, send }) {
   );
 }
 
-function TestResult({ report, timedOut, onReset, headingRef }) {
+function TestResult({ lastReport, onReset, onClear, onAttemptChange, headingRef, storageMessage }) {
+  const report = buildReport(questions, lastReport.answers);
   const stats = [
     { label: 'پاسخ درست', value: report.correct },
     { label: 'پاسخ نادرست', value: report.wrong },
@@ -310,7 +386,9 @@ function TestResult({ report, timedOut, onReset, headingRef }) {
             کارنامهٔ آزمون تمرینی
           </h1>
 
-          {timedOut && <p>زمان آزمون تموم شد. کارنامه بر اساس پاسخ‌هایی حساب شده که تا اون لحظه انتخاب کردی.</p>}
+          {lastReport.timedOut && (
+            <p>زمان آزمون تموم شد. کارنامه بر اساس پاسخ‌هایی حساب شده که تا اون لحظه انتخاب کردی.</p>
+          )}
           <p className="badge">{percentFormat.format(report.accuracy)} پاسخ درست از کل سؤال‌ها</p>
 
           <dl className="result-stats">
@@ -340,28 +418,72 @@ function TestResult({ report, timedOut, onReset, headingRef }) {
             ))}
           </section>
 
-                    <div className="result-actions">
+          <div className="result-actions">
             <button className="btn btn-primary" type="button" onClick={onReset}>
               آزمون دوباره
             </button>
             <Link className="btn btn-outline" to="/">صفحهٔ اصلی</Link>
+            <button
+              className="btn btn-outline"
+              type="button"
+              style={storageActionStyle}
+              onClick={onClear}
+            >
+              پاک کردن پیشرفت
+            </button>
           </div>
+
+          <StorageMessage message={storageMessage} />
         </div>
 
-        <AnswerReview items={report.reviewItems} />
+        <AnswerReview
+          items={report.reviewItems}
+          attempts={lastReport.attempts}
+          onAttemptChange={onAttemptChange}
+        />
       </div>
     </section>
   );
 }
 
 export default function Test() {
-  const [state, dispatch] = useReducer(examReducer, initialState);
-  const { phase, index } = state;
+  const [state, dispatch] = useReducer(examReducer, undefined, initializeTest);
+  const [storageMessage, setStorageMessage] = useState('');
+  const { phase, index, lastReport } = state;
   const headingRef = useRef(null);
+  const previousReportRef = useRef(lastReport);
 
   function send(action) {
     dispatch({ ...action, now: Date.now() });
   }
+
+  function clearProgress() {
+    if (!window.confirm('آخرین کارنامه و پیشرفت تمرین‌هاش از این مرورگر پاک بشن؟')) return;
+
+    if (!clearLastReport()) {
+      setStorageMessage('پاک کردن پیشرفت از حافظهٔ مرورگر ممکن نشد. می‌تونی دوباره امتحان کنی.');
+      return;
+    }
+
+    dispatch({ type: 'clearReport' });
+    setStorageMessage('آخرین کارنامه و پیشرفت تمرین‌ها پاک شد.');
+
+    if (phase === 'ready') headingRef.current?.focus({ preventScroll: true });
+  }
+
+  useLayoutEffect(() => {
+    // باز کردن کارنامه به‌تنهایی نباید دوباره آن را بنویسد.
+    if (previousReportRef.current === lastReport) return;
+    previousReportRef.current = lastReport;
+
+    if (!lastReport) return;
+
+    setStorageMessage(
+      saveLastReport(lastReport)
+        ? ''
+        : 'ذخیره در مرورگر انجام نشد. آخرین تغییرها ممکنه بعد از رفرش از دست برن.',
+    );
+  }, [lastReport]);
 
   useEffect(() => {
     if (phase !== 'running') return;
@@ -385,16 +507,31 @@ export default function Test() {
     return <TestRunner state={state} headingRef={headingRef} send={send} />;
   }
 
-  if (phase === 'result') {
+  if (phase === 'result' && lastReport) {
     return (
       <TestResult
-        report={buildReport(questions, state.answers)}
-        timedOut={state.timedOut}
-        onReset={() => send({ type: 'reset' })}
+        lastReport={lastReport}
+        onReset={() => dispatch({ type: 'reset' })}
+        onClear={clearProgress}
+        onAttemptChange={(skillId, updater) => dispatch({
+          type: 'updatePractice',
+          skillId,
+          updater,
+        })}
         headingRef={headingRef}
+        storageMessage={storageMessage}
       />
     );
   }
 
-  return <TestIntro headingRef={headingRef} onStart={() => send({ type: 'start' })} />;
-            }
+  return (
+    <TestIntro
+      headingRef={headingRef}
+      hasLastReport={Boolean(lastReport)}
+      onStart={() => send({ type: 'start' })}
+      onResume={() => dispatch({ type: 'resume' })}
+      onClear={clearProgress}
+      storageMessage={storageMessage}
+    />
+  );
+}
