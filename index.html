@@ -4,36 +4,29 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>آزمون تیزهوشان هوشمند</title>
-    <link rel="stylesheet" href="style.css">
+    <link rel="stylesheet" href="frontend/css/style.css">
 </head>
 <body>
 
-<!-- ===== منو ===== -->
 <nav class="navbar">
     <div class="nav-brand">🧠 تیزهوشان</div>
     <div class="nav-links">
-        <a href="index.html">خانه</a>
-        <a href="test.html">آزمون</a>
-        <a href="chat.html">چت با AI</a>
-        <a href="rank.html">رتبه‌بندی</a>
+        <a href="index.html" class="active">خانه</a>
+        <a href="frontend/test.html">آزمون</a>
+        <a href="frontend/chat.html">چت با AI</a>
+        <a href="frontend/rank.html">رتبه‌بندی</a>
     </div>
     <button class="btn-nav-login">ورود</button>
 </nav>
 
-<!-- ===== صفحه اصلی ===== -->
 <section class="hero">
     <div class="hero-content">
         <div class="badge">✨ معتبرترین آزمون هوش آنلاین</div>
-
-        <h1>
-            چقدر <span class="gradient-text">تیزهوش</span> هستی؟
-        </h1>
-
+        <h1>چقدر <span class="gradient-text">تیزهوش</span> هستی؟</h1>
         <p class="hero-desc">
             آزمون استاندارد هوش با پشتیبانی هوش مصنوعی.
             سؤالات تطبیقی، دستیار هوشمند و تحلیل دقیق توانایی‌های ذهنی.
         </p>
-
         <div class="hero-stats">
             <div class="stat">
                 <span class="stat-num">۳۰</span>
@@ -52,19 +45,16 @@
                 <span class="stat-label">دستیار</span>
             </div>
         </div>
-
         <div class="hero-buttons">
-            <a href="test.html" class="btn btn-primary">شروع آزمون →</a>
-            <a href="about.html" class="btn btn-outline">بیشتر بدون</a>
+            <a href="frontend/test.html" class="btn btn-primary">شروع آزمون →</a>
+            <a href="#features" class="btn btn-outline">بیشتر بدون</a>
         </div>
     </div>
 </section>
 
-<!-- ===== امکانات ===== -->
-<section class="features">
+<section class="features" id="features">
     <h2 class="section-title">چرا تیزهوشان؟</h2>
     <p class="section-sub">آزمونی که باهوش‌ترین بازیکنش خودشه</p>
-
     <div class="features-grid">
         <div class="feature-card">
             <div class="f-icon">🧠</div>
@@ -99,11 +89,9 @@
     </div>
 </section>
 
-<!-- ===== دسته‌بندی سؤالات ===== -->
 <section class="categories">
     <h2 class="section-title">۶ حوزه‌ی سنجش</h2>
     <p class="section-sub">پوشش کامل تمام ابعاد هوش</p>
-
     <div class="cat-grid">
         <div class="cat-item">
             <span class="cat-emoji">🔍</span>
@@ -132,30 +120,27 @@
     </div>
 </section>
 
-<!-- ===== CTA ===== -->
 <section class="cta">
     <div class="cta-box">
         <h2>آماده‌ای چالش رو قبول کنی؟ 🚀</h2>
         <p>فقط ۲۰ دقیقه وقت بذار و ببین چقدر باهوشی</p>
-        <a href="test.html" class="btn btn-primary btn-lg">همین الان شروع کن</a>
+        <a href="frontend/test.html" class="btn btn-primary btn-lg">همین الان شروع کن</a>
     </div>
 </section>
 
-<!-- ===== فوتر ===== -->
 <footer class="footer">
     <div class="footer-content">
         <div class="footer-brand">🧠 تیزهوشان</div>
         <div class="footer-links">
             <a href="index.html">خانه</a>
-            <a href="test.html">آزمون</a>
-            <a href="chat.html">چت AI</a>
-            <a href="rank.html">رتبه‌بندی</a>
-            <a href="about.html">درباره ما</a>
+            <a href="frontend/test.html">آزمون</a>
+            <a href="frontend/chat.html">چت AI</a>
+            <a href="frontend/rank.html">رتبه‌بندی</a>
         </div>
         <p class="footer-copy">© ۱۴۰۴ - آزمون تیزهوشان هوشمند</p>
     </div>
 </footer>
 
-<script src="script.js"></script>
+<script src="frontend/js/script.js"></script>
 </body>
 </html>
